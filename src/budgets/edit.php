@@ -31,7 +31,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $startDate = $_POST['start_date'] ?? '';
     $endDate   = $_POST['end_date']   ?? '';
 
-    if (!is_numeric($amount) || $amount <= 0) $errors[] = 'Batas pengeluaran harus angka positif.';
+    if (!is_numeric($amount) || (float)$amount <= 0) $errors[] = 'Batas pengeluaran harus angka positif.';
+    elseif ((float)$amount > 9999999999)             $errors[] = 'Jumlah terlalu besar (maks Rp 9.999.999.999).';
     if (!$startDate)                           $errors[] = 'Tanggal mulai wajib diisi.';
     if (!$endDate)                             $errors[] = 'Tanggal selesai wajib diisi.';
     if ($startDate && $endDate && $endDate < $startDate) $errors[] = 'Tanggal selesai harus setelah tanggal mulai.';

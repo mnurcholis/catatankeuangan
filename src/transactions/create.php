@@ -20,9 +20,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $note       = trim($_POST['note']   ?? '');
     $date       = $_POST['date']        ?? '';
 
-    if (!in_array($type, ['income','expense']))   $errors[] = 'Tipe tidak valid.';
-    if ($categoryId <= 0)                         $errors[] = 'Pilih kategori.';
-    if (!is_numeric($amount) || $amount <= 0)     $errors[] = 'Jumlah harus angka positif.';
+    if (!in_array($type, ['income','expense']))              $errors[] = 'Tipe tidak valid.';
+    if ($categoryId <= 0)                                    $errors[] = 'Pilih kategori.';
+    if (!is_numeric($amount) || (float)$amount <= 0)        $errors[] = 'Jumlah harus angka positif.';
+    elseif ((float)$amount > 9999999999)                    $errors[] = 'Jumlah terlalu besar (maks Rp 9.999.999.999).';
     if (!$date || !strtotime($date))              $errors[] = 'Tanggal tidak valid.';
 
     if (empty($errors)) {
