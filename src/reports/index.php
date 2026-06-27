@@ -140,6 +140,90 @@ include __DIR__ . '/../../partials/sidebar.php';
     </div>
   </div>
 
+  <!-- AI Consultation Panel -->
+  <div class="bg-gradient-to-br from-indigo-900 via-indigo-950 to-blue-950 rounded-2xl shadow-xl border border-indigo-800 p-6 mb-6 text-white relative overflow-hidden group">
+    <!-- Glowing background effects -->
+    <div class="absolute -right-16 -top-16 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl group-hover:bg-indigo-500/20 transition-all duration-700"></div>
+    <div class="absolute -left-16 -bottom-16 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl group-hover:bg-blue-500/20 transition-all duration-700"></div>
+    
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
+      <div class="flex items-start gap-4">
+        <!-- AI Sparkle Icon -->
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-500 to-blue-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 flex-shrink-0 animate-pulse">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-lg font-bold tracking-tight">Konsultasi AI Gemini</h3>
+          <p class="text-indigo-200 text-sm mt-0.5">Dapatkan analisis keuangan mendalam dan rekomendasi taktis dari AI secara instan.</p>
+        </div>
+      </div>
+      
+      <button id="btn-consult-ai" onclick="runAiConsultation(<?= $budget['id'] ?>)" 
+              class="px-5 py-3 bg-white text-indigo-950 font-semibold text-sm rounded-xl hover:bg-indigo-50 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 flex items-center justify-center gap-2 whitespace-nowrap self-start sm:self-center shadow-md">
+        <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+        Analisis Laporan
+      </button>
+    </div>
+
+    <!-- AI Output Area -->
+    <div id="ai-response-container" class="hidden mt-6 pt-6 border-t border-indigo-800/60 relative z-10 transition-all duration-500 ease-in-out">
+      <!-- Loading Skeleton -->
+      <div id="ai-loading" class="hidden space-y-4 animate-pulse">
+        <div class="h-4 bg-indigo-800/40 rounded w-1/4"></div>
+        <div class="space-y-2">
+          <div class="h-4 bg-indigo-800/40 rounded w-full"></div>
+          <div class="h-4 bg-indigo-800/40 rounded w-5/6"></div>
+        </div>
+        <div class="pt-2 space-y-2">
+          <div class="h-3 bg-indigo-800/40 rounded w-1/3"></div>
+          <div class="h-3 bg-indigo-800/40 rounded w-1/2"></div>
+        </div>
+      </div>
+
+      <!-- Result Card -->
+      <div id="ai-result" class="hidden space-y-4">
+        <!-- Status Badge -->
+        <div class="flex items-center gap-2.5">
+          <span class="text-xs text-indigo-300 font-medium uppercase tracking-wider">Status Keuangan:</span>
+          <span id="ai-status-badge" class="px-3 py-1 rounded-full text-xs font-bold shadow-sm"></span>
+        </div>
+
+        <!-- Conclusion -->
+        <div class="bg-indigo-950/40 border border-indigo-800/40 rounded-xl p-4 text-indigo-100 text-sm leading-relaxed">
+          <p id="ai-conclusion"></p>
+        </div>
+
+        <!-- Recommendations -->
+        <div>
+          <h4 class="text-sm font-semibold text-indigo-300 mb-2.5 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+            </svg>
+            Rekomendasi AI:
+          </h4>
+          <ul id="ai-recommendations" class="space-y-2 text-sm text-indigo-200">
+            <!-- Dynamic items -->
+          </ul>
+        </div>
+      </div>
+
+      <!-- Error Card -->
+      <div id="ai-error" class="hidden bg-red-950/40 border border-red-800/40 text-red-200 rounded-xl p-4 text-sm flex items-start gap-2.5">
+        <svg class="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+        </svg>
+        <div>
+          <h4 class="font-bold text-red-300">Gagal Memuat Analisis</h4>
+          <p id="ai-error-message" class="mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Charts -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
     <div class="bg-white rounded-xl shadow-sm p-5">
@@ -283,6 +367,99 @@ new Chart(document.getElementById('trendChart'), {
     scales: { y: { beginAtZero: true, ticks: { callback: v => 'Rp ' + v.toLocaleString('id-ID') } } } }
 });
 <?php endif; ?>
+
+function runAiConsultation(budgetId) {
+  const container = document.getElementById('ai-response-container');
+  const btn = document.getElementById('btn-consult-ai');
+  const loading = document.getElementById('ai-loading');
+  const result = document.getElementById('ai-result');
+  const errorCard = document.getElementById('ai-error');
+  
+  // Show container, show loading, hide result/error
+  container.classList.remove('hidden');
+  loading.classList.remove('hidden');
+  result.classList.add('hidden');
+  errorCard.classList.add('hidden');
+  
+  // Disable button and show text loading
+  btn.disabled = true;
+  const originalHtml = btn.innerHTML;
+  btn.innerHTML = `
+    <svg class="animate-spin h-4 w-4 text-indigo-950" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+    </svg>
+    Menganalisis...
+  `;
+  
+  fetch(`<?= BASE ?>/src/reports/ai_consult.php?budget_id=${budgetId}`)
+    .then(response => {
+      if (!response.ok) {
+        throw new Error('HTTP error ' + response.status);
+      }
+      return response.text();
+    })
+    .then(text => {
+      try {
+        const data = JSON.parse(text);
+        loading.classList.add('hidden');
+        if (data.error) {
+          document.getElementById('ai-error-message').innerText = data.error;
+          errorCard.classList.remove('hidden');
+        } else {
+          // Setup status badge
+          const badge = document.getElementById('ai-status-badge');
+          badge.innerText = data.status;
+          
+          // Reset classes
+          badge.className = 'px-3 py-1 rounded-full text-xs font-bold shadow-sm';
+          if (data.status === 'SANGAT SEHAT') {
+            badge.classList.add('bg-green-500', 'text-white');
+          } else if (data.status === 'SEHAT') {
+            badge.classList.add('bg-emerald-600', 'text-white');
+          } else if (data.status === 'PERINGATAN') {
+            badge.classList.add('bg-yellow-500', 'text-indigo-950');
+          } else {
+            badge.classList.add('bg-red-500', 'text-white');
+          }
+          
+          // Set conclusion
+          document.getElementById('ai-conclusion').innerText = data.conclusion;
+          
+          // Set recommendations
+          const recList = document.getElementById('ai-recommendations');
+          recList.innerHTML = '';
+          data.recommendations.forEach((rec, idx) => {
+            const li = document.createElement('li');
+            li.className = 'flex items-start gap-2.5';
+            li.innerHTML = `
+              <span class="w-5 h-5 rounded-full bg-indigo-800/60 flex items-center justify-center text-xs font-bold text-indigo-200 mt-0.5 flex-shrink-0">
+                ${idx + 1}
+              </span>
+              <span>${rec}</span>
+            `;
+            recList.appendChild(li);
+          });
+          
+          result.classList.remove('hidden');
+        }
+      } catch (e) {
+        console.error('JSON Parse Error:', e, 'Raw text:', text);
+        loading.classList.add('hidden');
+        document.getElementById('ai-error-message').innerText = 'Format respons tidak valid (bukan JSON). Detail: ' + text.substring(0, 300);
+        errorCard.classList.remove('hidden');
+      }
+    })
+    .catch(err => {
+      loading.classList.add('hidden');
+      document.getElementById('ai-error-message').innerText = 'Terjadi kesalahan: ' + err.message;
+      errorCard.classList.remove('hidden');
+    })
+    .finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+    });
+}
 </script>
 
 <?php include __DIR__ . '/../../partials/footer.php'; ?>

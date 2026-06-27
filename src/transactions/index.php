@@ -11,23 +11,59 @@ if (!hasPermission('transactions.view')) {
 $db     = getDB();
 $userId = $_SESSION['user_id'];
 $role   = $_SESSION['role'];
+$today  = date('Y-m-d');
 
-$month      = (int)($_GET['month']       ?? date('m'));
-$year       = (int)($_GET['year']        ?? date('Y'));
 $filterCat  = (int)($_GET['category_id'] ?? 0);
 $filterType = $_GET['type'] ?? '';
 
-$where  = ['MONTH(t.date) = :m', 'YEAR(t.date) = :y'];
-$params = ['m' => $month, 'y' => $year];
+// Ambil semua budget
+$stmtBudgets = $db->prepare("
+    SELECT *,
+        CASE WHEN :today BETWEEN start_date AND end_date THEN 0 ELSE 1 END AS sort_order
+    FROM budgets
+    ORDER BY sort_order ASC, start_date DESC
+");
+$stmtBudgets->execute(['today' => $today]);
+$budgetList = $stmtBudgets->fetchAll();
+
+$filterBudgetId = 0;
+if (isset($_GET['budget_id'])) {
+    $filterBudgetId = (int)$_GET['budget_id'];
+} else {
+    // Default ke budget yang sedang aktif hari ini (jika ada)
+    if (!empty($budgetList)) {
+        $firstBudget = $budgetList[0];
+        if ($today >= $firstBudget['start_date'] && $today <= $firstBudget['end_date']) {
+            $filterBudgetId = (int)$firstBudget['id'];
+        }
+    }
+}
+
+$selectedBudget = null;
+if ($filterBudgetId) {
+    foreach ($budgetList as $b) {
+        if ($b['id'] == $filterBudgetId) { $selectedBudget = $b; break; }
+    }
+}
+
+// Filter tanggal hanya kalau budget dipilih; jika tidak, tampilkan semua
+$where  = [];
+$params = [];
+if ($selectedBudget) {
+    $where[]  = 't.date BETWEEN :start AND :end';
+    $params['start'] = $selectedBudget['start_date'];
+    $params['end']   = $selectedBudget['end_date'];
+}
 
 if ($filterCat > 0)    { $where[] = 't.category_id = :cat'; $params['cat'] = $filterCat; }
 if (in_array($filterType, ['income','expense'])) { $where[] = 't.type = :type'; $params['type'] = $filterType; }
 
+$whereClause = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 $stmt = $db->prepare("SELECT t.*, c.name as cat_name, u.name as user_name
     FROM transactions t
     JOIN categories c ON c.id = t.category_id
     JOIN users u ON u.id = t.user_id
-    WHERE " . implode(' AND ', $where) . "
+    $whereClause
     ORDER BY t.date DESC, t.created_at DESC");
 $stmt->execute($params);
 $transactions = $stmt->fetchAll();
@@ -36,9 +72,6 @@ $cats     = $db->query("SELECT id, name, type FROM categories ORDER BY type, nam
 $totalIn  = array_sum(array_map(fn($t) => $t['type']==='income'  ? (float)$t['amount'] : 0, $transactions));
 $totalOut = array_sum(array_map(fn($t) => $t['type']==='expense' ? (float)$t['amount'] : 0, $transactions));
 $balance  = $totalIn - $totalOut;
-
-$months = ['','Januari','Februari','Maret','April','Mei','Juni',
-           'Juli','Agustus','September','Oktober','November','Desember'];
 
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
@@ -59,7 +92,14 @@ include __DIR__ . '/../../partials/sidebar.php';
   <div class="flex items-center justify-between gap-3 mb-6">
     <div>
       <h2 class="text-2xl font-bold text-gray-800">Transaksi</h2>
-      <p class="text-sm text-gray-500 mt-0.5"><?= $months[$month] ?> <?= $year ?></p>
+      <p class="text-sm text-gray-500 mt-0.5">
+        <?php if ($selectedBudget): ?>
+          <?= htmlspecialchars($selectedBudget['label'] ?: 'Budget') ?>
+          · <?= date('d M Y', strtotime($selectedBudget['start_date'])) ?> – <?= date('d M Y', strtotime($selectedBudget['end_date'])) ?>
+        <?php else: ?>
+          Semua Transaksi
+        <?php endif; ?>
+      </p>
     </div>
     <?php if ($canCreate): ?>
     <a href="<?= BASE ?>/transactions/create"
@@ -89,23 +129,24 @@ include __DIR__ . '/../../partials/sidebar.php';
   <!-- Filter -->
   <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-5">
     <form method="GET" action="<?= BASE ?>/transactions">
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <?php if (!empty($budgetList)): ?>
         <div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">Bulan</label>
-          <select name="month" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:border-transparent focus:bg-white">
-            <?php for ($i=1; $i<=12; $i++): ?>
-            <option value="<?= $i ?>" <?= $i==$month ? 'selected' : '' ?>><?= $months[$i] ?></option>
-            <?php endfor; ?>
+          <label class="block text-xs font-medium text-gray-500 mb-1">Budget</label>
+          <select name="budget_id" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:border-transparent focus:bg-white">
+            <option value="">— Semua Transaksi —</option>
+            <?php foreach ($budgetList as $b):
+              $isAct = ($today >= $b['start_date'] && $today <= $b['end_date']);
+              $lbl   = $b['label'] ?: 'Budget';
+            ?>
+            <option value="<?= $b['id'] ?>" <?= ($selectedBudget && $selectedBudget['id'] == $b['id']) ? 'selected' : '' ?>>
+              <?= $isAct ? '● ' : '' ?><?= htmlspecialchars($lbl) ?>
+              (<?= date('d M Y', strtotime($b['start_date'])) ?> – <?= date('d M Y', strtotime($b['end_date'])) ?>)
+            </option>
+            <?php endforeach; ?>
           </select>
         </div>
-        <div>
-          <label class="block text-xs font-medium text-gray-500 mb-1">Tahun</label>
-          <select name="year" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:border-transparent focus:bg-white">
-            <?php for ($y=date('Y'); $y>=date('Y')-5; $y--): ?>
-            <option value="<?= $y ?>" <?= $y==$year ? 'selected' : '' ?>><?= $y ?></option>
-            <?php endfor; ?>
-          </select>
-        </div>
+        <?php endif; ?>
         <div>
           <label class="block text-xs font-medium text-gray-500 mb-1">Kategori</label>
           <select name="category_id" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500 focus:border-transparent focus:bg-white">
@@ -133,9 +174,14 @@ include __DIR__ . '/../../partials/sidebar.php';
         </button>
       </div>
 
-      <?php if ($filterCat || $filterType): ?>
+      <?php if ($selectedBudget || $filterCat || $filterType): ?>
       <div class="mt-3 flex items-center gap-2 flex-wrap">
         <span class="text-xs text-gray-500">Filter aktif:</span>
+        <?php if ($selectedBudget): ?>
+        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-700">
+          <?= htmlspecialchars($selectedBudget['label'] ?: 'Budget') ?>
+        </span>
+        <?php endif; ?>
         <?php if ($filterType): ?>
         <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium
                      <?= $filterType==='income' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700' ?>">
@@ -148,7 +194,7 @@ include __DIR__ . '/../../partials/sidebar.php';
           <?= htmlspecialchars($catName) ?>
         </span>
         <?php endif; ?>
-        <a href="<?= BASE ?>/transactions?month=<?= $month ?>&year=<?= $year ?>"
+        <a href="<?= BASE ?>/transactions"
            class="text-xs text-gray-400 hover:text-red-500 underline">Hapus filter</a>
       </div>
       <?php endif; ?>
